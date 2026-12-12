@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maison Pilates Receipt</title>
+<meta name="claude:search" content="A receipt maker for a Pilates studio. Pick a preset session package or set a custom number of sessions and price, add the participant's name, phone and date, then print on 80 mm thermal paper or save as PDF. Cream and green form beside a black-and-white till receipt preview. Similar to a point-of-sale receipt generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#EEE9E1; --panel:#F7F4EF; --ink:#2B2F28; --muted:#6E7468;
+  --green:#40473C; --line:#D6CFC3; --field:#FFFFFF; --wine:#8C2432;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1E211C; --panel:#272B24; --ink:#ECE8E0; --muted:#A3A89C;
+    --green:#8E9B84; --line:#3A3F36; --field:#1E211C; --wine:#C8606E;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1E211C; --panel:#272B24; --ink:#ECE8E0; --muted:#A3A89C;
+  --green:#8E9B84; --line:#3A3F36; --field:#1E211C; --wine:#C8606E;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Montserrat,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.5;}
+.wrap{max-width:900px;margin:0 auto;padding:28px 20px 48px;display:grid;grid-template-columns:1fr 320px;gap:36px;align-items:start;}
+header{grid-column:1/-1;}
+header h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:34px;line-height:1.1;margin:0;color:var(--green);letter-spacing:.5px;}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px;}
+
+form{display:flex;flex-direction:column;gap:18px;}
+label{display:block;font-weight:600;font-size:13px;margin-bottom:6px;}
+input{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px 14px;outline:none;}
+input:focus-visible{border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent);}
+.hint{font-size:12px;color:var(--muted);margin-top:5px;}
+.pkgs{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.pkg{font:inherit;cursor:pointer;text-align:left;border:1.5px solid var(--line);background:var(--field);color:var(--ink);border-radius:12px;padding:14px;}
+.pkg strong{display:block;font-family:"Cormorant Garamond",Georgia,serif;font-size:22px;font-weight:700;line-height:1.1;}
+.pkg span{font-weight:600;font-size:14px;color:var(--muted);}
+.pkg[aria-pressed="true"]{border-color:var(--green);background:var(--green);color:#F3EFE8;}
+.pkg[aria-pressed="true"] span{color:#D9DDD2;}
+.pkg:focus-visible{outline:3px solid color-mix(in srgb,var(--green) 40%,transparent);outline-offset:2px;}
+.pkg.custom{grid-column:1/-1;border-style:dashed;}
+.pkg.custom[aria-pressed="true"]{border-style:solid;}
+.cfields{grid-column:1/-1;display:none;grid-template-columns:1fr 1fr;gap:10px;}
+.cfields.on{display:grid;}
+.cfields label{margin-bottom:6px;}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;}
+.btn{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;padding:12px 22px;border:1.5px solid var(--green);background:var(--green);color:#F3EFE8;}
+.btn.ghost{background:transparent;color:var(--green);}
+.btn.text{border-color:transparent;background:transparent;color:var(--muted);padding-left:6px;padding-right:6px;}
+.btn:focus-visible{outline:3px solid color-mix(in srgb,var(--green) 40%,transparent);outline-offset:2px;}
+.btn:disabled{opacity:.5;cursor:wait;}
+.status{font-size:13px;color:var(--muted);min-height:20px;}
+
+.previewcol{position:sticky;top:20px;}
+.previewcol .cap{font-size:12px;color:var(--muted);margin:0 0 8px;}
+/* Receipt: always black on white, sized like 80mm paper */
+.receipt{width:302px;background:#fff;color:#000;padding:19px 19px 22px;text-align:center;font-family:Montserrat,Arial,sans-serif;font-size:11.3px;box-shadow:0 1px 0 var(--line),0 12px 30px rgba(40,45,35,.12);}
+.r-brand{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:28px;letter-spacing:2.6px;line-height:1.1;}
+.r-tag{font-size:8.6px;letter-spacing:1.6px;text-transform:uppercase;margin-top:4px;}
+.r-title{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:21px;margin-top:22px;line-height:1.1;}
+.r-sub{font-size:8.6px;letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-top:2px;}
+.r-row{display:flex;align-items:flex-end;gap:8px;margin-top:19px;font-weight:600;text-align:left;}
+.r-row .k{white-space:nowrap;}
+.r-val{flex:1;border-bottom:1px dotted #000;min-height:16px;font-weight:500;padding:0 2px 1px;overflow-wrap:anywhere;}
+.r-lbl{text-align:left;font-weight:600;margin-top:19px;font-size:10px;text-transform:uppercase;letter-spacing:1px;}
+.r-name{border-bottom:1px dotted #000;min-height:30px;text-align:left;font-weight:600;font-size:14px;padding:8px 2px 2px;overflow-wrap:anywhere;}
+.r-name.blank + .r-name2{display:block;}
+.r-name2{display:none;border-bottom:1px dotted #000;height:30px;}
+.r-pkg{border:1.6px solid #000;margin-top:22px;padding:10px;}
+.r-pn{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:20px;line-height:1.1;}
+.r-pp{font-weight:700;font-size:17px;margin-top:2px;}
+.r-foot{margin-top:26px;font-size:8.6px;letter-spacing:1px;line-height:1.6;}
+
+@media (max-width:760px){
+  .wrap{grid-template-columns:1fr;gap:28px;}
+  .previewcol{position:static;display:flex;flex-direction:column;align-items:center;}
+}
+@media (prefers-reduced-motion:no-preference){
+  .pkg{transition:background .15s,border-color .15s,color .15s;}
+}
+@media print{
+  @page{size:80mm auto;margin:0;}
+  body{background:#fff;}
+  header,form,.cap{display:none !important;}
+  .wrap{display:block;padding:0;max-width:none;}
+  .previewcol{position:static;}
+  .receipt{box-shadow:none;width:80mm;padding:5mm;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Maison Pilates receipt</h1>
+    <p>Fill in the details, then print or save. Anything left empty prints as a blank line.</p>
+  </header>
+
+  <form id="f" autocomplete="off" onsubmit="return false">
+    <div>
+      <label>Package</label>
+      <div class="pkgs" role="group" aria-label="Package">
+        <button type="button" class="pkg" data-n="12" data-p="300" aria-pressed="true"><strong>12 sessions</strong><span>USD 300</span></button>
+        <button type="button" class="pkg" data-n="8" data-p="210" aria-pressed="false"><strong>8 sessions</strong><span>USD 210</span></button>
+        <button type="button" class="pkg custom" data-custom="1" aria-pressed="false"><strong>Custom package</strong><span>Set your own sessions and price</span></button>
+        <div class="cfields" id="cfields">
+          <div>
+            <label for="cn">Sessions</label>
+            <input id="cn" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 5">
+          </div>
+          <div>
+            <label for="cp">Price (USD)</label>
+            <input id="cp" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 140">
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <label for="name">Participant name</label>
+      <input id="name" placeholder="e.g. Maria Haddad">
+    </div>
+    <div>
+      <label for="phone">Phone</label>
+      <input id="phone" inputmode="tel" placeholder="e.g. 71 123 456">
+    </div>
+    <div>
+      <label for="date">Date</label>
+      <input id="date" type="date">
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="print">Print receipt</button>
+      <button type="button" class="btn ghost" id="pdf">Save as PDF</button>
+      <button type="button" class="btn text" id="clear">New receipt</button>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </form>
+
+  <div class="previewcol">
+    <p class="cap">Preview · 80 mm</p>
+    <div class="receipt" id="receipt">
+      <div class="r-brand">L'AUTREFOIS</div>
+      <div class="r-tag">Coffee · Pilates · Atelier</div>
+      <div class="r-title">Maison Pilates</div>
+      <div class="r-sub">Session Package Receipt</div>
+      <div class="r-row"><span class="k">Date</span><span class="r-val" id="rDate"></span></div>
+      <div class="r-lbl">Participant name</div>
+      <div class="r-name blank" id="rName"></div>
+      <div class="r-name2"></div>
+      <div class="r-row"><span class="k">Phone</span><span class="r-val" id="rPhone"></span></div>
+      <div class="r-pkg"><div class="r-pn" id="rPn">12 Sessions</div><div class="r-pp" id="rPp">USD 300</div></div>
+      <div class="r-foot">Azarieh Street, Achrafieh · Beirut<br>Thank you</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pkgBtns = [...document.querySelectorAll('.pkg')];
+let pkg = {n:12, p:300, custom:false};
+
+function store(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function load(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+
+function today(){
+  const d = new Date();
+  const z = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;
+}
+function fmtDate(v){
+  if(!v) return '';
+  const [y,m,d] = v.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function curPkg(){
+  if (!pkg.custom) return {n:pkg.n, p:pkg.p};
+  const n = parseInt($('cn').value, 10), p = parseFloat($('cp').value);
+  return {n: n > 0 ? n : NaN, p: p >= 0 ? p : NaN};
+}
+
+function render(){
+  $('rDate').textContent = fmtDate($('date').value);
+  const nm = $('name').value.trim();
+  $('rName').textContent = nm;
+  $('rName').classList.toggle('blank', !nm);
+  $('rPhone').textContent = $('phone').value.trim();
+  const {n, p} = curPkg();
+  const nTxt = Number.isFinite(n) ? n : '___';
+  const pTxt = Number.isFinite(p) ? (Number.isInteger(p) ? p : p.toFixed(2)) : '___';
+  $('rPn').textContent = nTxt + (n === 1 ? ' Session' : ' Sessions');
+  $('rPp').textContent = 'USD ' + pTxt;
+}
+
+pkgBtns.forEach(b => b.addEventListener('click', () => {
+  pkgBtns.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  pkg = b.dataset.custom ? {custom:true} : {n:+b.dataset.n, p:+b.dataset.p, custom:false};
+  $('cfields').classList.toggle('on', !!pkg.custom);
+  if (pkg.custom) $('cn').focus();
+  render();
+}));
+['name','phone','date','cn','cp'].forEach(id => $(id).addEventListener('input', render));
+
+$('date').value = today();
+render();
+
+$('clear').addEventListener('click', () => {
+  $('name').value = ''; $('phone').value = ''; $('date').value = today();
+  $('status').textContent = '';
+  render(); $('name').focus();
+});
+
+$('print').addEventListener('click', () => {
+  $('status').textContent = '';
+  try { window.print(); }
+  catch(e){ $('status').textContent = 'Printing is blocked here. Use “Save as PDF” and print the file.'; }
+});
+
+async function makePdf(){
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const el = $('receipt');
+  const shadow = el.style.boxShadow; el.style.boxShadow = 'none';
+  const canvas = await html2canvas(el, {scale:4, backgroundColor:'#ffffff'});
+  el.style.boxShadow = shadow;
+  const wMm = 80, hMm = canvas.height * wMm / canvas.width;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:[wMm, hMm], orientation:'portrait'});
+  doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, wMm, hMm);
+  return doc.output('arraybuffer');
+}
+
+let downloads = null;
+(async () => { try { downloads = await window.claude?.use?.('downloads'); } catch(e){} })();
+
+$('pdf').addEventListener('click', async () => {
+  const btn = $('pdf'); btn.disabled = true; $('status').textContent = 'Preparing PDF…';
+  try{
+    const data = await makePdf();
+    const nm = ($('name').value.trim() || 'participant').replace(/[^\w\- ]+/g,'').replace(/\s+/g,'_');
+    const n = curPkg().n;
+    const filename = `Pilates_${Number.isFinite(n) ? n + 'sessions' : 'custom'}_${nm}.pdf`;
+    if (downloads) {
+      await downloads.save({filename, data});
+      $('status').textContent = 'Saved.';
+    } else {
+      const url = URL.createObjectURL(new Blob([data], {type:'application/pdf'}));
+      const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $('status').textContent = '';
+    }
+  }catch(e){
+    $('status').textContent = e && e.code === 'declined' ? 'Save cancelled.' : 'Could not create the PDF. Try again.';
+  }finally{ btn.disabled = false; }
+});
+</script>
+</body>
+</html>
